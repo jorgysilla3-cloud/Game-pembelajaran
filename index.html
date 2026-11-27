@@ -57,7 +57,7 @@ Kunci Jawaban:
 <p class="muted">Pastikan setiap pertanyaan dan kunci jawabannya sudah terbaca benar. Anda dapat mengeditnya sebelum bermain.</p>
 <label>Judul permainan</label><input id="gameTitle" value="Kuis Pembelajaran">
 <div id="questionList"></div>
-<div class="actions"><button id="add">+ Tambah soal</button><button id="start">Mulai bermain →</button></div>
+<div class="actions"><button id="add">+ Tambah soal</button><button id="start">Pratinjau permainan →</button><button id="share">Buat link khusus siswa ↗</button></div><div id="shareBox" class="notice hidden"><b>Link siswa siap dibagikan.</b><p class="muted">Salin link ini dan kirim ke grup kelas. Siswa akan langsung masuk ke permainan tanpa melihat halaman upload atau daftar kunci jawaban.</p><input id="shareUrl" readonly><button class="secondary" id="copyShare">Salin link</button><p class="muted">Catatan: kunci jawaban tidak ditampilkan di layar siswa, tetapi data kuis berada di dalam link sehingga bukan sistem ujian rahasia yang aman dari pemeriksaan teknis.</p></div>
 </section>
 <section class="card hidden" id="play">
 <h2 id="playTitle">Kuis Pembelajaran</h2><div class="muted" id="counter"></div><div class="progress"><div class="bar" id="bar"></div></div>
@@ -71,7 +71,7 @@ Kunci Jawaban:
 </section>
 </main><footer>Game Belajar Otomatis · Berjalan di browser · Tidak memerlukan API AI berbayar</footer>
 <script>
-const $=id=>document.getElementById(id); let questions=[], index=0, score=0, answers=[], locked=false, selected=null;
+const $=id=>document.getElementById(id); let questions=[], index=0, score=0, answers=[], locked=false, selected=null, studentMode=false;
 const sample=`1. Ibu kota Indonesia adalah ....
 A. Bandung
 B. Jakarta
@@ -145,6 +145,32 @@ function syncEditor(){
  $('questionList').querySelectorAll('[data-e]').forEach(el=>questions[+el.dataset.e].explanation=el.value);
 }
 $('add').onclick=()=>{syncEditor();questions.push({question:'Pertanyaan baru',options:[{letter:'A',text:'Pilihan A'},{letter:'B',text:'Pilihan B'}],answer:'',explanation:''});renderEditor()};
+
+$('share').onclick=()=>{
+ syncEditor();
+ if(!questions.length||questions.some(q=>!q.question.trim()||!q.answer)){alert('Lengkapi pertanyaan dan kunci jawaban semua soal terlebih dahulu.');return}
+ const payload={title:$('gameTitle').value||'Kuis Pembelajaran',questions};
+ const encoded=btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+ $('shareUrl').value=location.origin+location.pathname+'?quiz='+encodeURIComponent(encoded);
+ $('shareBox').classList.remove('hidden');
+};
+$('copyShare').onclick=async()=>{
+ try{await navigator.clipboard.writeText($('shareUrl').value);$('copyShare').textContent='Link tersalin!';}
+ catch(e){$('shareUrl').select();document.execCommand('copy');$('copyShare').textContent='Link tersalin!';}
+};
+function loadStudentQuiz(){
+ const raw=new URLSearchParams(location.search).get('quiz'); if(!raw)return;
+ try{
+  const data=JSON.parse(decodeURIComponent(escape(atob(raw))));
+  if(!Array.isArray(data.questions)||!data.questions.length)throw Error('Kuis kosong');
+  questions=data.questions;studentMode=true;
+  $('upload').classList.add('hidden');$('review').classList.add('hidden');$('result').classList.add('hidden');
+  $('play').classList.remove('hidden');$('playTitle').textContent=data.title||'Kuis Pembelajaran';
+  document.querySelector('.steps').classList.add('hidden');index=0;score=0;answers=[];renderQuestion();
+ }catch(e){alert('Link kuis tidak valid atau terlalu panjang. Minta guru membuat ulang link.');}
+}
+window.addEventListener('load',loadStudentQuiz);
+
 $('start').onclick=()=>{syncEditor();if(!questions.length||questions.some(q=>!q.question.trim()||!q.answer)){alert('Lengkapi pertanyaan dan kunci jawaban semua soal.');return}index=0;score=0;answers=[];$('review').classList.add('hidden');$('play').classList.remove('hidden');$('playTitle').textContent=$('gameTitle').value||'Kuis Pembelajaran';setStep(3);renderQuestion();$('play').scrollIntoView({behavior:'smooth'})};
 function renderQuestion(){
  let q=questions[index];locked=false;selected=null;$('counter').textContent=`Soal ${index+1} dari ${questions.length}`;$('bar').style.width=(index/questions.length*100)+'%';$('questionText').textContent=q.question;$('feedback').classList.add('hidden');$('next').classList.add('hidden');$('check').classList.remove('hidden');$('shortAnswer').classList.add('hidden');$('shortLabel').classList.add('hidden');$('options').innerHTML='';
@@ -162,8 +188,8 @@ $('check').onclick=()=>{
 };
 $('next').onclick=()=>{index++;if(index<questions.length)renderQuestion();else showResult()};
 function showResult(){
- $('play').classList.add('hidden');$('result').classList.remove('hidden');setStep(4);let pct=Math.round(score/questions.length*100);$('score').textContent=pct+' / 100';$('summary').textContent=`${score} benar dari ${questions.length} soal · ${questions.length-score} salah.`;
- $('answerReview').innerHTML='<h3>Ulasan jawaban</h3>'+questions.map((q,i)=>`<div class="qbox"><b>${i+1}. ${esc(q.question)}</b><p>Jawabanmu: ${esc(answers[i].given)} — <span class="${answers[i].ok?'good':'bad'}">${answers[i].ok?'Benar':'Salah'}</span></p><p>Jawaban benar: <b>${esc(q.answer)}</b></p></div>`).join('');
+ $('play').classList.add('hidden');$('result').classList.remove('hidden');setStep(4);if(studentMode)$('backEdit').classList.add('hidden');let pct=Math.round(score/questions.length*100);$('score').textContent=pct+' / 100';$('summary').textContent=`${score} benar dari ${questions.length} soal · ${questions.length-score} salah.`;
+ $('answerReview').innerHTML='<h3>Rekap jawaban</h3>'+questions.map((q,i)=>`<div class="qbox"><b>Soal ${i+1}</b><p><span class="${answers[i].ok?'good':'bad'}">${answers[i].ok?'Benar':'Belum tepat'}</span></p></div>`).join('');
 }
 $('again').onclick=()=>{$('result').classList.add('hidden');$('play').classList.remove('hidden');index=0;score=0;answers=[];renderQuestion();setStep(3)};
 $('backEdit').onclick=()=>{$('result').classList.add('hidden');$('review').classList.remove('hidden');renderEditor();setStep(2)};
