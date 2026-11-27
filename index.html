@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Game Belajar Otomatis</title>
+<style>
+:root{--navy:#183b63;--blue:#2563eb;--mint:#dff7ed;--ink:#172033;--muted:#64748b;--line:#dce4ef}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#f4f7fb;color:var(--ink)}
+header{background:linear-gradient(120deg,#173b63,#2563eb);color:white;padding:28px 18px}
+.wrap{max-width:900px;margin:auto;padding:0 16px}header h1{margin:0;font-size:clamp(25px,5vw,38px)}header p{margin:8px 0 0;opacity:.92}
+main{padding:22px 0 50px}.card{background:white;border:1px solid var(--line);border-radius:18px;padding:20px;margin:0 0 16px;box-shadow:0 5px 18px #183b630d}
+h2{font-size:20px;margin:0 0 12px}.muted{color:var(--muted);font-size:14px}.steps{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}.step{background:#e8eef7;padding:7px 12px;border-radius:30px;font-size:13px;font-weight:650}.step.active{background:#dbeafe;color:#1d4ed8}
+input,select,textarea{font:inherit;width:100%;padding:11px 12px;border:1px solid #cbd5e1;border-radius:10px;background:white;margin:6px 0 12px}
+input[type=file]{padding:12px;background:#f8fafc}label{font-weight:650;font-size:14px}
+button{border:0;border-radius:11px;background:var(--blue);color:white;padding:12px 17px;font-weight:700;font-size:15px;cursor:pointer}
+button.secondary{background:#e8eef7;color:#173b63}button:disabled{opacity:.5;cursor:not-allowed}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}.hidden{display:none!important}
+.notice{background:#eff6ff;border:1px solid #bfdbfe;padding:12px;border-radius:11px;font-size:14px;margin:12px 0}
+.good{color:#087443;font-weight:700}.bad{color:#b42318;font-weight:700}
+.qbox{background:#f8fafc;padding:16px;border-radius:14px;margin:12px 0}.option{display:block;width:100%;text-align:left;margin:8px 0;background:white;color:#172033;border:1px solid #cbd5e1}.option.selected{border:2px solid #2563eb;background:#eff6ff}.option.correct{border:2px solid #16a34a;background:#f0fdf4}.option.wrong{border:2px solid #dc2626;background:#fef2f2}
+.progress{height:9px;background:#e2e8f0;border-radius:9px;overflow:hidden;margin:12px 0}.bar{height:100%;background:#2563eb;width:0}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:9px;text-align:left;vertical-align:top}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+<header><div class="wrap"><h1>🎓 Game Belajar Otomatis</h1><p>Unggah soal dan kunci jawaban, periksa, lalu mainkan kuisnya.</p></div></header>
+<main class="wrap">
+<div class="steps"><span class="step active" id="s1">1. Upload</span><span class="step" id="s2">2. Periksa</span><span class="step" id="s3">3. Mainkan</span><span class="step" id="s4">4. Hasil</span></div>
+<section class="card" id="upload">
+<h2>1. Unggah dokumen soal</h2>
+<p class="muted">Mendukung DOCX, PDF berbasis teks, dan TXT. File diproses di browser ini.</p>
+<label>File soal dan kunci jawaban</label><input id="file" type="file" accept=".docx,.pdf,.txt">
+<label>Atau tempel teks soal di sini</label><textarea id="raw" rows="7" placeholder="Contoh format:
+1. Ibu kota Indonesia adalah ....
+A. Bandung
+B. Jakarta
+C. Surabaya
+D. Medan
+
+2. 5 x 4 = ....
+A. 10
+B. 15
+C. 20
+D. 25
+
+Kunci Jawaban:
+1. B
+2. C"></textarea>
+<div class="actions"><button id="parse">Baca soal & kunci jawaban</button><button class="secondary" id="sample">Isi contoh</button></div>
+<div id="uploadMsg" class="notice hidden"></div>
+</section>
+<section class="card hidden" id="review">
+<h2>2. Periksa hasil pembacaan</h2>
+<p class="muted">Pastikan setiap pertanyaan dan kunci jawabannya sudah terbaca benar. Anda dapat mengeditnya sebelum bermain.</p>
+<label>Judul permainan</label><input id="gameTitle" value="Kuis Pembelajaran">
+<div id="questionList"></div>
+<div class="actions"><button id="add">+ Tambah soal</button><button id="start">Mulai bermain →</button></div>
+</section>
+<section class="card hidden" id="play">
+<h2 id="playTitle">Kuis Pembelajaran</h2><div class="muted" id="counter"></div><div class="progress"><div class="bar" id="bar"></div></div>
+<div class="qbox"><h3 id="questionText"></h3><div id="options"></div><label id="shortLabel" class="hidden">Jawaban</label><input id="shortAnswer" class="hidden" placeholder="Ketik jawabanmu...">
+<div id="feedback" class="notice hidden"></div></div>
+<div class="actions"><button id="check">Periksa jawaban</button><button id="next" class="hidden">Soal berikutnya →</button></div>
+</section>
+<section class="card hidden" id="result">
+<h2>🏆 Hasil permainan</h2><h1 id="score" style="font-size:42px;margin:4px 0;color:#1d4ed8"></h1><p id="summary"></p><div id="answerReview"></div>
+<div class="actions"><button id="again">Main lagi</button><button class="secondary" onclick="window.print()">Cetak hasil</button><button class="secondary" id="backEdit">Edit soal</button></div>
+</section>
+</main><footer>Game Belajar Otomatis · Berjalan di browser · Tidak memerlukan API AI berbayar</footer>
+<script>
+const $=id=>document.getElementById(id); let questions=[], index=0, score=0, answers=[], locked=false, selected=null;
+const sample=`1. Ibu kota Indonesia adalah ....
+A. Bandung
+B. Jakarta
+C. Surabaya
+D. Medan
+
+2. Hasil dari 5 x 4 adalah ....
+A. 10
+B. 15
+C. 20
+D. 25
+
+3. Hewan pemakan tumbuhan disebut ....
+A. Karnivora
+B. Omnivora
+C. Herbivora
+D. Insektivora
+
+Kunci Jawaban:
+1. B
+2. C
+3. C`;
+$('sample').onclick=()=>{$('raw').value=sample};
+function setStep(n){for(let i=1;i<=4;i++)$('s'+i).classList.toggle('active',i===n)}
+function showMsg(t){$('uploadMsg').textContent=t;$('uploadMsg').classList.remove('hidden')}
+async function readFile(f){
+ if(f.name.toLowerCase().endsWith('.txt'))return await f.text();
+ if(f.name.toLowerCase().endsWith('.docx')){if(!window.mammoth)throw Error('Pustaka DOCX belum termuat. Periksa koneksi internet.');let a=await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()});return a.value}
+ if(f.name.toLowerCase().endsWith('.pdf')){if(!window.pdfjsLib)throw Error('Pustaka PDF belum termuat. Periksa koneksi internet.');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';let pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise, out=[];for(let p=1;p<=pdf.numPages;p++){let page=await pdf.getPage(p),c=await page.getTextContent();out.push(c.items.map(x=>x.str).join(' '))}return out.join('\\n')}
+ throw Error('Format file belum didukung. Gunakan DOCX, PDF, atau TXT.');
+}
+function parseText(text){
+ let lines=text.replace(/\r/g,'').split('\n').map(x=>x.trim()).filter(Boolean);
+ let keyStart=lines.findIndex(x=>/^(kunci jawaban|kunci|jawaban)\s*:?$/i.test(x)||/^(kunci jawaban|kunci|jawaban)\s*:/i.test(x));
+ let qLines=keyStart>=0?lines.slice(0,keyStart):lines, keyLines=keyStart>=0?lines.slice(keyStart+1):[];
+ let keys={};
+ for(let line of keyLines){let m=line.match(/^\s*(\d+)\s*[\.\):\-]\s*([A-E]|.+?)\s*$/i);if(m)keys[+m[1]]=m[2].trim()}
+ // If no explicit key heading, recognize a trailing answer-key block such as "1.B 2.C"
+ if(!Object.keys(keys).length){
+   let all=lines.join(' '), m=all.match(/(?:^|\s)(?:Kunci\s*:\s*)?((?:\d+\s*[\.\):\-]\s*[A-E]\s*[,;\s]*){2,})$/i);
+   if(m){for(let z of m[1].matchAll(/(\d+)\s*[\.\):\-]\s*([A-E])/gi))keys[+z[1]]=z[2].toUpperCase();qLines=lines.filter(x=>!m[1].includes(x))}
+ }
+ let blocks=[],cur=null;
+ for(let line of qLines){
+  let m=line.match(/^\s*(\d+)\s*[\.\)]\s*(.+)$/);
+  if(m){if(cur)blocks.push(cur);cur={num:+m[1],text:m[2],opts:[]}}
+  else if(cur && /^[A-Ea-e][\.\)]\s*/.test(line)){let mm=line.match(/^([A-Ea-e])[\.\)]\s*(.+)$/);cur.opts.push({letter:mm[1].toUpperCase(),text:mm[2]})}
+  else if(cur){cur.text+=' '+line}
+ }
+ if(cur)blocks.push(cur);
+ return blocks.map(b=>({question:b.text,options:b.opts,answer:keys[b.num]||'',explanation:''})).filter(q=>q.question);
+}
+$('parse').onclick=async()=>{
+ try{let t=$('raw').value.trim();if(!$('file').files[0]&&!t)throw Error('Pilih file atau tempel teks soal terlebih dahulu.');if($('file').files[0])t=await readFile($('file').files[0]);let found=parseText(t);if(!found.length)throw Error('Soal belum berhasil dikenali. Gunakan format nomor soal (1.), pilihan A. B. C. D., lalu bagian Kunci Jawaban.');questions=found;renderEditor();$('review').classList.remove('hidden');$('uploadMsg').classList.add('hidden');setStep(2);$('review').scrollIntoView({behavior:'smooth'});}
+ catch(e){showMsg(e.message)}
+};
+function renderEditor(){
+ $('questionList').innerHTML='';
+ questions.forEach((q,i)=>{
+  let d=document.createElement('div');d.className='qbox';
+  d.innerHTML=`<h3>Soal ${i+1}</h3><label>Pertanyaan</label><textarea rows="2" data-q="${i}">${esc(q.question)}</textarea><label>Pilihan jawaban (satu per baris: A. ...)</label><textarea rows="4" data-o="${i}">${esc(q.options.map(o=>o.letter+'. '+o.text).join('\n'))}</textarea><label>Kunci jawaban (huruf A-E atau jawaban teks)</label><input data-a="${i}" value="${esc(q.answer)}" placeholder="Contoh: B"><label>Pembahasan (opsional)</label><input data-e="${i}" value="${esc(q.explanation||'')}"><button class="secondary" data-del="${i}">Hapus soal</button>`;
+  $('questionList').appendChild(d);
+ });
+ $('questionList').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{questions.splice(+b.dataset.del,1);renderEditor()});
+}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function syncEditor(){
+ $('questionList').querySelectorAll('[data-q]').forEach(el=>questions[+el.dataset.q].question=el.value);
+ $('questionList').querySelectorAll('[data-o]').forEach(el=>questions[+el.dataset.o].options=el.value.split('\n').map(x=>{let m=x.match(/^\s*([A-E])[\.\)]\s*(.*)$/i);return m?{letter:m[1].toUpperCase(),text:m[2]}:null}).filter(Boolean));
+ $('questionList').querySelectorAll('[data-a]').forEach(el=>questions[+el.dataset.a].answer=el.value.trim());
+ $('questionList').querySelectorAll('[data-e]').forEach(el=>questions[+el.dataset.e].explanation=el.value);
+}
+$('add').onclick=()=>{syncEditor();questions.push({question:'Pertanyaan baru',options:[{letter:'A',text:'Pilihan A'},{letter:'B',text:'Pilihan B'}],answer:'',explanation:''});renderEditor()};
+$('start').onclick=()=>{syncEditor();if(!questions.length||questions.some(q=>!q.question.trim()||!q.answer)){alert('Lengkapi pertanyaan dan kunci jawaban semua soal.');return}index=0;score=0;answers=[];$('review').classList.add('hidden');$('play').classList.remove('hidden');$('playTitle').textContent=$('gameTitle').value||'Kuis Pembelajaran';setStep(3);renderQuestion();$('play').scrollIntoView({behavior:'smooth'})};
+function renderQuestion(){
+ let q=questions[index];locked=false;selected=null;$('counter').textContent=`Soal ${index+1} dari ${questions.length}`;$('bar').style.width=(index/questions.length*100)+'%';$('questionText').textContent=q.question;$('feedback').classList.add('hidden');$('next').classList.add('hidden');$('check').classList.remove('hidden');$('shortAnswer').classList.add('hidden');$('shortLabel').classList.add('hidden');$('options').innerHTML='';
+ if(q.options.length){q.options.forEach(o=>{let b=document.createElement('button');b.className='option';b.textContent=o.letter+'. '+o.text;b.onclick=()=>{if(locked)return;selected=o.letter;$('options').querySelectorAll('button').forEach(x=>x.classList.remove('selected'));b.classList.add('selected')};$('options').appendChild(b)})}
+ else{$('shortAnswer').classList.remove('hidden');$('shortLabel').classList.remove('hidden');$('shortAnswer').value=''}
+}
+$('check').onclick=()=>{
+ if(locked)return;let q=questions[index], val=q.options.length?selected:$('shortAnswer').value.trim();if(!val){alert('Pilih atau isi jawaban terlebih dahulu.');return}
+ let correct=q.answer.trim(), ok=val.toLowerCase()===correct.toLowerCase() || (q.options.length && val.toUpperCase()===correct.toUpperCase());
+ locked=true;if(ok)score++;answers.push({given:val,ok});
+ $('feedback').classList.remove('hidden');$('feedback').innerHTML=ok?'<span class="good">Benar! Hebat!</span>':'<span class="bad">Belum tepat.</span>';
+ $('feedback').innerHTML+=`<br>Jawaban yang benar: <b>${esc(correct)}</b>${q.explanation?'<br>'+esc(q.explanation):''}`;
+ if(q.options.length)$('options').querySelectorAll('button').forEach((b,i)=>{let letter=q.options[i].letter;if(letter===correct.toUpperCase())b.classList.add('correct');else if(letter===val.toUpperCase())b.classList.add('wrong')});
+ $('check').classList.add('hidden');$('next').classList.remove('hidden');$('next').textContent=index===questions.length-1?'Lihat hasil →':'Soal berikutnya →';
+};
+$('next').onclick=()=>{index++;if(index<questions.length)renderQuestion();else showResult()};
+function showResult(){
+ $('play').classList.add('hidden');$('result').classList.remove('hidden');setStep(4);let pct=Math.round(score/questions.length*100);$('score').textContent=pct+' / 100';$('summary').textContent=`${score} benar dari ${questions.length} soal · ${questions.length-score} salah.`;
+ $('answerReview').innerHTML='<h3>Ulasan jawaban</h3>'+questions.map((q,i)=>`<div class="qbox"><b>${i+1}. ${esc(q.question)}</b><p>Jawabanmu: ${esc(answers[i].given)} — <span class="${answers[i].ok?'good':'bad'}">${answers[i].ok?'Benar':'Salah'}</span></p><p>Jawaban benar: <b>${esc(q.answer)}</b></p></div>`).join('');
+}
+$('again').onclick=()=>{$('result').classList.add('hidden');$('play').classList.remove('hidden');index=0;score=0;answers=[];renderQuestion();setStep(3)};
+$('backEdit').onclick=()=>{$('result').classList.add('hidden');$('review').classList.remove('hidden');renderEditor();setStep(2)};
+</script></body></html>
